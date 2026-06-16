@@ -1,0 +1,9 @@
+Admin:
+
+E-mail: admin@loja.com
+Senha: 1234
+
+Cliente:
+
+E-mail: cliente@loja.com
+Senha: 1234

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Loja Online</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/pouchdb@8.0.1/dist/pouchdb.min.js"></script>
+  <script src="banco.js"></script>
+</head>
+<body>
+
+  <header>
+    <h1>Loja Online</h1>
+    <nav>
+      <a href="index.html">Início</a>
+      <a href="login.html" id="link-login">Entrar</a>
+      <a href="admin.html" id="link-admin" style="display:none">Admin</a>
+      <a href="#" id="link-sair" style="display:none" onclick="sair()">Sair</a>
+    </nav>
+  </header>
+
+  <div class="categorias">
+    <button onclick="filtrarCategoria('Todas')">Todas</button>
+    <button onclick="filtrarCategoria('Eletronicos')">Eletrônicos</button>
+    <button onclick="filtrarCategoria('Moveis')">Móveis</button>
+  </div>
+
+  <div class="banner">
+    <h2>Bem-vindo à Loja Online!</h2>
+    <p>Encontre os melhores produtos com ótimos preços.</p>
+  </div>
+
+  <div class="secao">
+    <h3>Produtos em Destaque</h3>
+    <div class="grade-produtos" id="destaque"></div>
+  </div>
+
+  <div class="secao">
+    <h3 id="titulo-lista">Todos os Produtos</h3>
+    <div class="grade-produtos" id="lista-produtos"></div>
+  </div>
+
+  <footer>
+    <p>© 2025 Loja Online. Todos os direitos reservados.</p>
+  </footer>
+
+  <script>
+    var todosProdutos = [];
+
+    var usuario = JSON.parse(localStorage.getItem("usuarioLogado"));
+
+    if (usuario) {
+      document.getElementById("link-login").style.display = "none";
+      document.getElementById("link-sair").style.display = "inline";
+      if (usuario.tipo === "admin") {
+        document.getElementById("link-admin").style.display = "inline";
+      }
+    }
+
+    function sair() {
+      localStorage.removeItem("usuarioLogado");
+      window.location.reload();
+    }
+
+    function criarCard(produto) {
+      var card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML =
+        '<img src="' + produto.imagem + '" alt="' + produto.nome + '">' +
+        '<h4>' + produto.nome + '</h4>' +
+        '<p class="preco">R$ ' + produto.preco.toFixed(2) + '</p>' +
+        '<button onclick="verProduto(\'' + produto._id + '\')">Ver Produto</button>';
+      return card;
+    }
+
+    function verProduto(id) {
+      window.location.href = "produto.html?id=" + id;
+    }
+
+    function filtrarCategoria(categoria) {
+      var lista = document.getElementById("lista-produtos");
+      var titulo = document.getElementById("titulo-lista");
+      lista.innerHTML = "";
+
+      if (categoria === "Todas") {
+        titulo.textContent = "Todos os Produtos";
+        for (var i = 0; i < todosProdutos.length; i++) {
+          lista.appendChild(criarCard(todosProdutos[i]));
+        }
+      } else {
+        titulo.textContent = "Categoria: " + categoria;
+        for (var i = 0; i < todosProdutos.length; i++) {
+          if (todosProdutos[i].categoria === categoria) {
+            lista.appendChild(criarCard(todosProdutos[i]));
+          }
+        }
+      }
+    }
+
+    buscarTodosProdutos(function(produtos) {
+      todosProdutos = produtos;
+
+      var embaralhados = produtos.slice().sort(function() {
+        return Math.random() - 0.5;
+      });
+
+      var destaque = document.getElementById("destaque");
+      for (var i = 0; i < 3 && i < embaralhados.length; i++) {
+        destaque.appendChild(criarCard(embaralhados[i]));
+      }
+
+      filtrarCategoria("Todas");
+    });
+  </script>
+
+</body>
+</html>

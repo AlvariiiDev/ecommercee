@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Login - Loja Online</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/pouchdb@8.0.1/dist/pouchdb.min.js"></script>
+  <script src="banco.js"></script>
+</head>
+<body>
+
+  <header>
+    <h1>Loja Online</h1>
+    <nav>
+      <a href="index.html">Início</a>
+    </nav>
+  </header>
+
+  <div class="container-login">
+    <h2>Entrar na Loja</h2>
+
+    <p id="mensagem-erro" class="erro"></p>
+
+    <input type="email" id="campo-email" placeholder="Seu e-mail">
+    <input type="password" id="campo-senha" placeholder="Sua senha">
+
+    <button onclick="fazerLogin()">Entrar</button>
+  </div>
+
+  <script>
+    function fazerLogin() {
+      var email = document.getElementById("campo-email").value;
+      var senha = document.getElementById("campo-senha").value;
+      var mensagem = document.getElementById("mensagem-erro");
+
+      if (email === "" || senha === "") {
+        mensagem.textContent = "Preencha e-mail e senha.";
+        return;
+      }
+
+      buscarTodosUsuarios(function(usuarios) {
+        var encontrado = null;
+
+        for (var i = 0; i < usuarios.length; i++) {
+          if (usuarios[i].email === email && usuarios[i].senha === senha) {
+            encontrado = usuarios[i];
+          }
+        }
+
+        if (encontrado === null) {
+          mensagem.textContent = "E-mail ou senha incorretos.";
+        } else {
+          localStorage.setItem("usuarioLogado", JSON.stringify(encontrado));
+          if (encontrado.tipo === "admin") {
+            window.location.href = "admin.html";
+          } else {
+            window.location.href = "index.html";
+          }
+        }
+      });
+    }
+  </script>
+
+</body>
+</html>

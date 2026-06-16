@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Administração - Loja Online</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/pouchdb@8.0.1/dist/pouchdb.min.js"></script>
+  <script src="banco.js"></script>
+</head>
+<body>
+
+  <header>
+    <h1>Loja Online - Admin</h1>
+    <nav>
+      <a href="index.html">Ir para Loja</a>
+      <a href="#" onclick="sair()">Sair</a>
+    </nav>
+  </header>
+
+  <div style="padding: 30px;">
+    <div class="tabs">
+      <button class="tab ativo" onclick="mostrarAba('produtos')">Produtos</button>
+      <button class="tab" onclick="mostrarAba('usuarios')">Usuários</button>
+    </div>
+
+    <div id="aba-produtos">
+      <div class="container-admin">
+        <h2>Cadastrar Produto</h2>
+
+        <p id="msg-produto" class="mensagem-ok"></p>
+
+        <input type="hidden" id="produto-id">
+        <input type="text" id="produto-nome" placeholder="Nome do produto">
+        <input type="text" id="produto-descricao" placeholder="Descrição do produto">
+        <input type="number" id="produto-preco" placeholder="Preço (ex: 99.90)">
+        <select id="produto-categoria">
+          <option value="">Escolha a categoria</option>
+          <option value="Eletronicos">Eletrônicos</option>
+          <option value="Moveis">Móveis</option>
+        </select>
+        <input type="text" id="produto-imagem" placeholder="URL da imagem">
+
+        <button onclick="salvarFormProduto()">Salvar Produto</button>
+        <button onclick="limparFormProduto()">Limpar</button>
+      </div>
+
+      <div class="container-admin">
+        <h2>Produtos Cadastrados</h2>
+        <div class="lista" id="lista-produtos"></div>
+      </div>
+    </div>
+
+    <div id="aba-usuarios" style="display:none">
+      <div class="container-admin">
+        <h2>Cadastrar Usuário</h2>
+
+        <p id="msg-usuario" class="mensagem-ok"></p>
+
+        <input type="hidden" id="usuario-id">
+        <input type="text" id="usuario-nome" placeholder="Nome do usuário">
+        <input type="email" id="usuario-email" placeholder="E-mail">
+        <input type="password" id="usuario-senha" placeholder="Senha">
+        <select id="usuario-tipo">
+          <option value="cliente">Cliente</option>
+          <option value="admin">Administrador</option>
+        </select>
+
+        <button onclick="salvarFormUsuario()">Salvar Usuário</button>
+        <button onclick="limparFormUsuario()">Limpar</button>
+      </div>
+
+      <div class="container-admin">
+        <h2>Usuários Cadastrados</h2>
+        <div class="lista" id="lista-usuarios"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>2025 Loja Online. Todos os direitos reservados.</p>
+  </footer>
+
+  <script>
+    var usuario = JSON.parse(localStorage.getItem("usuarioLogado"));
+
+    if (!usuario || usuario.tipo !== "admin") {
+      alert("Acesso negado. Faça login como administrador.");
+      window.location.href = "login.html";
+    }
+
+    function sair() {
+      localStorage.removeItem("usuarioLogado");
+      window.location.href = "login.html";
+    }
+
+    function mostrarAba(aba) {
+      document.getElementById("aba-produtos").style.display = "none";
+      document.getElementById("aba-usuarios").style.display = "none";
+      document.getElementById("aba-" + aba).style.display = "block";
+
+      var tabs = document.querySelectorAll(".tab");
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].classList.remove("ativo");
+      }
+
+      if (aba === "produtos") {
+        tabs[0].classList.add("ativo");
+        carregarProdutos();
+      } else {
+        tabs[1].classList.add("ativo");
+        carregarUsuarios();
+      }
+    }
+
+    function salvarFormProduto() {
+      var id = document.getElementById("produto-id").value;
+      var nome = document.getElementById("produto-nome").value;
+      var descricao = document.getElementById("produto-descricao").value;
+      var preco = parseFloat(document.getElementById("produto-preco").value);
+      var categoria = document.getElementById("produto-categoria").value;
+      var imagem = document.getElementById("produto-imagem").value;
+      var msg = document.getElementById("msg-produto");
+
+      if (!nome || !descricao || !preco || !categoria || !imagem) {
+        msg.style.color = "red";
+        msg.textContent = "Preencha todos os campos.";
+        return;
+      }
+
+      if (id) {
+        buscarPorId(id, function(erro, docAntigo) {
+          var produto = {
+            _id: docAntigo._id,
+            _rev: docAntigo._rev,
+            nome: nome,
+            descricao: descricao,
+            preco: preco,
+            categoria: categoria,
+            imagem: imagem
+          };
+          salvarProduto(produto, function() {
+            msg.style.color = "green";
+            msg.textContent = "Produto atualizado!";
+            limparFormProduto();
+            carregarProdutos();
+          });
+        });
+      } else {
+        var novoProduto = {
+          _id: "produto_" + Date.now(),
+          nome: nome,
+          descricao: descricao,
+          preco: preco,
+          categoria: categoria,
+          imagem: imagem
+        };
+        salvarProduto(novoProduto, function() {
+          msg.style.color = "green";
+          msg.textContent = "Produto cadastrado!";
+          limparFormProduto();
+          carregarProdutos();
+        });
+      }
+    }
+
+    function limparFormProduto() {
+      document.getElementById("produto-id").value = "";
+      document.getElementById("produto-nome").value = "";
+      document.getElementById("produto-descricao").value = "";
+      document.getElementById("produto-preco").value = "";
+      document.getElementById("produto-categoria").value = "";
+      document.getElementById("produto-imagem").value = "";
+    }
+
+    function carregarProdutos() {
+      var lista = document.getElementById("lista-produtos");
+      lista.innerHTML = "";
+
+      buscarTodosProdutos(function(produtos) {
+        if (produtos.length === 0) {
+          lista.innerHTML = "<p>Nenhum produto cadastrado.</p>";
+          return;
+        }
+
+        for (var i = 0; i < produtos.length; i++) {
+          var p = produtos[i];
+          var item = document.createElement("div");
+          item.className = "lista-item";
+          item.innerHTML =
+            '<span><strong>' + p.nome + '</strong> - R$ ' + p.preco.toFixed(2) + ' (' + p.categoria + ')</span>' +
+            '<div>' +
+              '<button class="btn-editar" onclick="editarProduto(\'' + p._id + '\')">Editar</button>' +
+              '<button class="btn-excluir" onclick="deletarProduto(\'' + p._id + '\', \'' + p._rev + '\')">Excluir</button>' +
+            '</div>';
+          lista.appendChild(item);
+        }
+      });
+    }
+
+    function editarProduto(id) {
+      buscarPorId(id, function(erro, produto) {
+        document.getElementById("produto-id").value = produto._id;
+        document.getElementById("produto-nome").value = produto.nome;
+        document.getElementById("produto-descricao").value = produto.descricao;
+        document.getElementById("produto-preco").value = produto.preco;
+        document.getElementById("produto-categoria").value = produto.categoria;
+        document.getElementById("produto-imagem").value = produto.imagem;
+        window.scrollTo(0, 0);
+      });
+    }
+
+    function deletarProduto(id, rev) {
+      if (confirm("Tem certeza que quer excluir este produto?")) {
+        excluirItem(id, rev, function() {
+          carregarProdutos();
+        });
+      }
+    }
+
+    function salvarFormUsuario() {
+      var id = document.getElementById("usuario-id").value;
+      var nome = document.getElementById("usuario-nome").value;
+      var email = document.getElementById("usuario-email").value;
+      var senha = document.getElementById("usuario-senha").value;
+      var tipo = document.getElementById("usuario-tipo").value;
+      var msg = document.getElementById("msg-usuario");
+
+      if (!nome || !email || !senha) {
+        msg.style.color = "red";
+        msg.textContent = "Preencha todos os campos.";
+        return;
+      }
+
+      if (id) {
+        buscarPorId(id, function(erro, docAntigo) {
+          var usuario = {
+            _id: docAntigo._id,
+            _rev: docAntigo._rev,
+            nome: nome,
+            email: email,
+            senha: senha,
+            tipo: tipo
+          };
+          db.put(usuario, function() {
+            msg.style.color = "green";
+            msg.textContent = "Usuário atualizado!";
+            limparFormUsuario();
+            carregarUsuarios();
+          });
+        });
+      } else {
+        var novoUsuario = {
+          _id: "usuario_" + Date.now(),
+          nome: nome,
+          email: email,
+          senha: senha,
+          tipo: tipo
+        };
+        db.put(novoUsuario, function() {
+          msg.style.color = "green";
+          msg.textContent = "Usuário cadastrado!";
+          limparFormUsuario();
+          carregarUsuarios();
+        });
+      }
+    }
+
+    function limparFormUsuario() {
+      document.getElementById("usuario-id").value = "";
+      document.getElementById("usuario-nome").value = "";
+      document.getElementById("usuario-email").value = "";
+      document.getElementById("usuario-senha").value = "";
+      document.getElementById("usuario-tipo").value = "cliente";
+    }
+
+    function carregarUsuarios() {
+      var lista = document.getElementById("lista-usuarios");
+      lista.innerHTML = "";
+
+      buscarTodosUsuarios(function(usuarios) {
+        if (usuarios.length === 0) {
+          lista.innerHTML = "<p>Nenhum usuário cadastrado.</p>";
+          return;
+        }
+
+        for (var i = 0; i < usuarios.length; i++) {
+          var u = usuarios[i];
+          var item = document.createElement("div");
+          item.className = "lista-item";
+          item.innerHTML =
+            '<span><strong>' + u.nome + '</strong> - ' + u.email + ' (' + u.tipo + ')</span>' +
+            '<div>' +
+              '<button class="btn-editar" onclick="editarUsuario(\'' + u._id + '\')">Editar</button>' +
+              '<button class="btn-excluir" onclick="deletarUsuario(\'' + u._id + '\', \'' + u._rev + '\')">Excluir</button>' +
+            '</div>';
+          lista.appendChild(item);
+        }
+      });
+    }
+
+    function editarUsuario(id) {
+      buscarPorId(id, function(erro, usuario) {
+        document.getElementById("usuario-id").value = usuario._id;
+        document.getElementById("usuario-nome").value = usuario.nome;
+        document.getElementById("usuario-email").value = usuario.email;
+        document.getElementById("usuario-senha").value = usuario.senha;
+        document.getElementById("usuario-tipo").value = usuario.tipo;
+        window.scrollTo(0, 0);
+      });
+    }
+
+    function deletarUsuario(id, rev) {
+      if (confirm("Tem certeza que quer excluir este usuário?")) {
+        excluirItem(id, rev, function() {
+          carregarUsuarios();
+        });
+      }
+    }
+
+    carregarProdutos();
+  </script>
+
+</body>
+</html>
